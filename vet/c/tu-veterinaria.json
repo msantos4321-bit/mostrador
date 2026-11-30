@@ -1,5 +1,5 @@
 {
- "ver": 1,
+ "ver": 2,
  "nombre": "Tu Veterinaria",
  "lema": "Clínica veterinaria · Estética canina",
  "marcaSub": "Clínica veterinaria · Estética canina",
@@ -1532,23 +1532,33 @@
  },
  "tema": {
   "fuentes": [
-   "Montserrat",
-   "Montserrat"
-  ],
-  "ola": [
-   "#0F766E",
-   "#14B8A6"
+   "Jost",
+   "Fraunces"
   ],
   "vars": {
-   "--brand": "#0F766E",
+   "--brand": "#2C5F55",
    "--brand-ink": "#FFFFFF",
-   "--brand-soft": "#CCFBF1",
-   "--brand-dk": "#115E59",
-   "--accent": "#0D9488",
-   "--accent2": "#14B8A6",
-   "--font": "Montserrat",
-   "--font-t": "Montserrat",
-   "--font-marca": "Montserrat"
+   "--brand-soft": "#E4EEEA",
+   "--brand-dk": "#1E433C",
+   "--accent": "#B08D57",
+   "--accent2": "#7FA99B",
+   "--bg": "#F6F3EE",
+   "--ink": "#1C1F1E",
+   "--muted": "#6E716D",
+   "--line": "#E2DDD4",
+   "--chip": "#EEEAE3",
+   "--side-bg": "#1C2B28",
+   "--side-ink": "#EEF2EF",
+   "--side-muted": "#9FB2AC",
+   "--side-on": "rgba(176,141,87,.18)",
+   "--top-bg": "rgba(246,243,238,.92)",
+   "--top-ink": "#1C1F1E",
+   "--top-muted": "#6E716D",
+   "--top-line": "#E2DDD4",
+   "--top-solid": "#F6F3EE",
+   "--font": "Jost",
+   "--font-t": "Fraunces",
+   "--font-marca": "Fraunces"
   }
  },
  "publica": true
