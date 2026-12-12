@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ojo">
+  <rect width="512" height="512" rx="112" fill="#f6f8fa"/>
+  <path d="M256 160c-92 0-158 68-184 96 26 28 92 96 184 96s158-68 184-96c-26-28-92-96-184-96Z" fill="#ffffff" stroke="#0b2545" stroke-width="20" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="62" fill="#13315c"/>
+  <circle cx="277" cy="235" r="17" fill="#ffffff" opacity=".92"/>
+</svg>

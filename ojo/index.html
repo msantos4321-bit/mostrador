@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2545">
+  <meta name="description" content="Revisa las alertas de las cámaras de tu negocio desde tu celular.">
+  <title>Ojo</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icono.svg">
+  <style>
+    :root {
+      --fondo: #ffffff;
+      --tarjeta: #ffffff;
+      --suave: #f6f8fa;
+      --texto: #0b2545;
+      --acento: #13315c;
+      --linea: #e2e6ec;
+      --verde: #248a3d;
+      --rojo: #d70015;
+      --ambar: #b25000;
+      --radio: 5px;
+      --radio-sm: 4px;
+      --sombra: 0 2px 10px rgba(11, 37, 69, .07);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    img, svg, video { max-width: 100%; }
+
+    /* Cargando */
+    #cargando {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: var(--fondo); color: var(--acento); font-size: 14px;
+    }
+    .spinner {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 3px solid var(--linea); border-top-color: var(--acento);
+      animation: girar .8s linear infinite;
+    }
+    @keyframes girar { to { transform: rotate(360deg); } }
+
+    /* Entrar */
+    #pantalla-entrar {
+      min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+      padding: 28px 20px; background: linear-gradient(180deg, #f6f8fa 0%, #ffffff 58%);
+    }
+    .entrar-caja { width: 100%; max-width: 390px; }
+    .entrar-marca { text-align: center; margin-bottom: 22px; }
+    .entrar-marca img { width: 84px; height: 84px; border-radius: 22px; box-shadow: var(--sombra); }
+    .entrar-marca h1 { font-size: 30px; margin: 14px 0 2px; letter-spacing: -.02em; }
+    .entrar-marca p { color: var(--acento); margin: 0; font-size: 15px; }
+    .tarjeta-entrar {
+      background: var(--tarjeta); border: 1px solid var(--linea);
+      border-radius: var(--radio); box-shadow: var(--sombra); padding: 22px;
+    }
+    .campo { margin-bottom: 16px; }
+    .campo label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .campo input {
+      width: 100%; padding: 13px 14px; border: 1px solid var(--linea);
+      border-radius: var(--radio-sm); background: var(--suave); color: var(--texto);
+      font-size: 16px; outline: none;
+    }
+    .campo input:focus { border-color: var(--acento); background: #fff; box-shadow: 0 0 0 3px rgba(19, 49, 92, .12); }
+    #codigo { text-transform: uppercase; letter-spacing: .18em; font-weight: 600; }
+    .ayuda { font-size: 13px; color: var(--acento); margin: 8px 0 0; }
+    .error { color: var(--rojo); font-size: 14px; margin: 12px 0 0; min-height: 20px; text-align: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 16px; border-radius: var(--radio-sm);
+      border: 1px solid transparent; font-weight: 600; font-size: 15px;
+      background: var(--acento); color: #fff;
+      transition: transform .12s ease, opacity .12s ease;
+    }
+    .btn:active { transform: scale(.985); }
+    .btn[disabled] { opacity: .55; cursor: default; }
+    .btn-secundario { background: #fff; color: var(--acento); border-color: var(--linea); }
+    .btn-peligro { background: #fff; color: var(--rojo); border-color: var(--linea); }
+
+    /* App */
+    #pantalla-app { min-height: 100dvh; display: flex; flex-direction: column; background: var(--fondo); }
+    .barra {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: calc(12px + env(safe-area-inset-top)) 18px 12px;
+      background: rgba(255, 255, 255, .86);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
+      border-bottom: 1px solid var(--linea);
+    }
+    .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .marca img { width: 38px; height: 38px; border-radius: 10px; flex: none; }
+    .marca div { min-width: 0; }
+    .marca b { display: block; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .marca span { display: block; font-size: 12px; color: var(--acento); }
+    .estado-carga {
+      font-size: 12px; color: var(--acento); white-space: nowrap; flex: none;
+      max-width: 45%; overflow: hidden; text-overflow: ellipsis;
+    }
+    main.contenido {
+      flex: 1; width: 100%; max-width: 760px; margin: 0 auto;
+      padding: 18px 18px calc(118px + env(safe-area-inset-bottom));
+    }
+    .vista { animation: aparece .18s ease; }
+    @keyframes aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .titulo-vista { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+    .titulo-vista h1 { font-size: 24px; line-height: 1.15; margin: 0; letter-spacing: -.02em; }
+    .titulo-vista p { margin: 2px 0 0; font-size: 13px; color: var(--acento); }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+    .stat {
+      background: var(--tarjeta); border: 1px solid var(--linea);
+      border-radius: var(--radio); box-shadow: var(--sombra); padding: 12px;
+    }
+    .stat b { display: block; font-size: 24px; line-height: 1.1; letter-spacing: -.02em; }
+    .stat span { display: block; font-size: 12px; color: var(--acento); margin-top: 3px; }
+    .stat.rojo b { color: var(--rojo); }
+    .stat.ambar b { color: var(--ambar); }
+    .stat.verde b { color: var(--verde); }
+    .stat.acento b { color: var(--acento); }
+
+    .dias {
+      display: flex; gap: 8px; overflow-x: auto;
+      margin: 0 -18px 16px; padding: 0 18px 4px;
+      scrollbar-width: none;
+    }
+    .dias::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none; border: 1px solid var(--linea); background: #fff; color: var(--texto);
+      border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600;
+    }
+    .chip.activo { background: var(--acento); border-color: var(--acento); color: #fff; }
+
+    .lista-avisos { display: grid; gap: 14px; }
+    @media (min-width: 720px) { .lista-avisos { grid-template-columns: 1fr 1fr; } }
+    .aviso {
+      background: var(--tarjeta); border: 1px solid var(--linea);
+      border-radius: var(--radio); box-shadow: var(--sombra);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .aviso-foto { position: relative; background: var(--suave); aspect-ratio: 16 / 10; overflow: hidden; }
+    .aviso-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sin-foto { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--acento); opacity: .32; }
+    .sin-foto svg { width: 54px; height: 54px; }
+    .aviso-cuerpo { padding: 13px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .aviso-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .nivel {
+      display: inline-flex; align-items: center; border-radius: 999px;
+      padding: 3px 9px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .03em;
+    }
+    .nivel-alerta, .nivel-urgente { background: rgba(215, 0, 21, .1); color: var(--rojo); }
+    .nivel-aviso { background: rgba(178, 80, 0, .12); color: var(--ambar); }
+    .nivel-info, .nivel-informativo { background: rgba(19, 49, 92, .1); color: var(--acento); }
+    .aviso-hora { font-size: 12px; color: var(--acento); white-space: nowrap; }
+    .aviso h3 { font-size: 16px; margin: 0; line-height: 1.25; }
+    .aviso-camara { font-size: 13px; color: var(--acento); margin: 0; }
+    .aviso-texto { font-size: 14px; margin: 2px 0 0; overflow-wrap: anywhere; }
+    .aviso-estado { font-size: 12px; font-weight: 600; margin: 2px 0 0; }
+    .estado-nuevo { color: var(--rojo); }
+    .estado-visto { color: var(--verde); }
+    .estado-falsa { color: var(--acento); }
+    .aviso-media { margin-top: 8px; }
+    .aviso-media video, .aviso-media img { width: 100%; border-radius: var(--radio-sm); display: block; background: var(--texto); }
+    .aviso-botones { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+    .boton-mini {
+      flex: 1; padding: 10px 8px; border-radius: var(--radio-sm);
+      font-size: 13px; font-weight: 700; border: 1px solid var(--linea);
+      background: #fff; color: var(--texto);
+    }
+    .boton-mini.visto { color: var(--verde); border-color: rgba(36, 138, 61, .35); }
+    .boton-mini.falsa { color: var(--ambar); border-color: rgba(178, 80, 0, .3); }
+    .boton-mini[disabled] { opacity: .5; cursor: default; }
+
+    .vacio {
+      background: var(--suave); border: 1px dashed var(--linea);
+      border-radius: var(--radio); padding: 28px 18px; text-align: center; color: var(--acento);
+    }
+    .vacio svg { display: block; width: 42px; height: 42px; margin: 0 auto 8px; color: var(--acento); opacity: .35; }
+    .vacio b { display: block; color: var(--texto); margin-bottom: 2px; }
+
+    /* Resumen */
+    .panel {
+      background: var(--tarjeta); border: 1px solid var(--linea);
+      border-radius: var(--radio); box-shadow: var(--sombra);
+      padding: 16px; margin-bottom: 14px;
+    }
+    .panel h2 { font-size: 15px; margin: 0 0 12px; }
+    .barras { display: grid; gap: 9px; }
+    .barra-fila {
+      display: grid; grid-template-columns: 52px 1fr 28px; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--acento);
+    }
+    .barra-pista { height: 9px; border-radius: 999px; background: var(--suave); overflow: hidden; }
+    .barra-relleno { height: 100%; border-radius: 999px; background: var(--acento); min-width: 2px; }
+    .barra-fila b { text-align: right; color: var(--texto); font-size: 12px; }
+    .lista-camaras { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .lista-camaras li {
+      display: flex; justify-content: space-between; gap: 12px; font-size: 14px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--linea);
+    }
+    .lista-camaras li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .lista-camaras span { color: var(--acento); }
+    .lista-camaras b { color: var(--texto); }
+
+    /* Ajustes */
+    .fila-ajuste { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .fila-ajuste .texto { min-width: 0; }
+    .fila-ajuste b { display: block; font-size: 15px; }
+    .fila-ajuste span { display: block; font-size: 13px; color: var(--acento); }
+    .pastilla { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; flex: none; }
+    .pastilla.activo { background: rgba(36, 138, 61, .12); color: var(--verde); }
+    .pastilla.inactivo { background: var(--suave); color: var(--acento); }
+    .pasos { margin: 0; padding-left: 20px; font-size: 14px; color: var(--acento); }
+    .pasos li { margin: 6px 0; }
+    .instalar h3 { font-size: 14px; margin: 14px 0 4px; }
+
+    /* Cristal: botones y paneles flotantes */
+    .tabbar {
+      position: fixed; left: 12px; right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40;
+      display: flex; gap: 4px; padding: 6px; border-radius: 18px;
+      background: rgba(255, 255, 255, .72);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, .85);
+      box-shadow: 0 10px 34px rgba(11, 37, 69, .16);
+      max-width: 736px; margin: 0 auto;
+    }
+    .tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      border: 0; background: transparent; color: var(--acento);
+      font-size: 11px; font-weight: 600; padding: 7px 4px; border-radius: 13px;
+    }
+    .tab svg { width: 22px; height: 22px; }
+    .tab.activo { background: rgba(19, 49, 92, .1); color: var(--acento); }
+    .gbtn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 50px; height: 50px; padding: 0; border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, .85);
+      background: rgba(255, 255, 255, .55);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
+      color: var(--acento); box-shadow: 0 8px 26px rgba(11, 37, 69, .18);
+    }
+    .gbtn:active { transform: scale(.95); }
+    .gbtn svg { width: 23px; height: 23px; }
+    #btn-refrescar {
+      position: fixed; right: 16px;
+      bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 45;
+    }
+    #btn-refrescar.girando svg { animation: girar .8s linear infinite; }
+    .flotante {
+      position: fixed; left: 16px; right: 16px;
+      bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 60;
+      max-width: 520px; margin: 0 auto; padding: 12px 14px;
+      background: rgba(255, 255, 255, .72);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, .9); border-radius: 14px;
+      box-shadow: 0 12px 36px rgba(11, 37, 69, .18);
+      font-size: 14px; color: var(--texto); text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="cargando">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>Cargando Ojo…</span>
+  </div>
+
+  <main id="pantalla-entrar" hidden>
+    <div class="entrar-caja">
+      <div class="entrar-marca">
+        <img src="./icono.svg" alt="Ojo">
+        <h1>Ojo</h1>
+        <p>La vigilancia de tu negocio en tu celular</p>
+      </div>
+      <form id="form-entrar" class="tarjeta-entrar" novalidate>
+        <div class="campo">
+          <label for="codigo">Código del negocio</label>
+          <input id="codigo" name="codigo" type="text" inputmode="text" autocomplete="off"
+                 autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="ABC234" required>
+        </div>
+        <div class="campo">
+          <label for="pin">PIN</label>
+          <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off"
+                 maxlength="10" placeholder="6 dígitos" required>
+        </div>
+        <button class="btn" type="submit" id="btn-entrar">Entrar</button>
+        <p class="error" id="error-entrar" role="alert"></p>
+        <p class="ayuda">El código y el PIN los genera la computadora del negocio. Vencen a los 10 minutos y el PIN sirve una sola vez.</p>
+      </form>
+    </div>
+  </main>
+
+  <div id="pantalla-app" hidden>
+    <header class="barra">
+      <div class="marca">
+        <img src="./icono.svg" alt="">
+        <div>
+          <b id="nombre-negocio">Ojo</b>
+          <span>Vigilancia</span>
+        </div>
+      </div>
+      <span class="estado-carga" id="estado-carga">Listo</span>
+    </header>
+
+    <main class="contenido">
+      <section class="vista" id="vista-hoy">
+        <div class="titulo-vista">
+          <div>
+            <h1>Hoy</h1>
+            <p id="fecha-hoy"></p>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat rojo"><b id="stat-alertas">0</b><span>Alertas</span></div>
+          <div class="stat ambar"><b id="stat-nuevos">0</b><span>Sin revisar</span></div>
+          <div class="stat acento"><b id="stat-camaras">0</b><span>Cámaras</span></div>
+        </div>
+        <div class="dias" id="filtro-dias" aria-label="Filtrar por día"></div>
+        <div class="lista-avisos" id="lista-avisos"></div>
+      </section>
+
+      <section class="vista" id="vista-resumen" hidden>
+        <div class="titulo-vista">
+          <div>
+            <h1>Resumen</h1>
+            <p>Últimos 7 días</p>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat acento"><b id="res-total">0</b><span>Avisos</span></div>
+          <div class="stat rojo"><b id="res-alertas">0</b><span>Alertas</span></div>
+          <div class="stat ambar"><b id="res-falsas">0</b><span>Falsas alarmas</span></div>
+        </div>
+        <div class="panel">
+          <h2>Avisos por día</h2>
+          <div class="barras" id="res-barras"></div>
+        </div>
+        <div class="panel">
+          <h2>Por cámara</h2>
+          <ul class="lista-camaras" id="res-camaras"></ul>
+        </div>
+      </section>
+
+      <section class="vista" id="vista-ajustes" hidden>
+        <div class="titulo-vista">
+          <div>
+            <h1>Ajustes</h1>
+            <p>Tu cuenta y este celular</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="fila-ajuste">
+            <div class="texto">
+              <b>Avisos en el celular</b>
+              <span id="texto-avisos">Comprueba el estado de las notificaciones.</span>
+            </div>
+            <span class="pastilla inactivo" id="pastilla-avisos">—</span>
+          </div>
+          <button class="btn" type="button" id="btn-activar-avisos" style="margin-top:14px">Activar avisos</button>
+          <p class="ayuda" id="ayuda-avisos"></p>
+        </div>
+
+        <div class="panel instalar">
+          <h2>Instalar en la pantalla de inicio</h2>
+          <p class="ayuda" style="margin-top:-4px">Así la app abre como una aplicación y puede recibir avisos.</p>
+          <h3>Android (Chrome)</h3>
+          <ol class="pasos">
+            <li>Abre esta página en Chrome.</li>
+            <li>Toca el menú de tres puntos.</li>
+            <li>Elige «Instalar aplicación» o «Agregar a pantalla principal».</li>
+          </ol>
+          <h3>iPhone (Safari)</h3>
+          <ol class="pasos">
+            <li>Abre esta página en Safari.</li>
+            <li>Toca Compartir.</li>
+            <li>Elige «Agregar a pantalla de inicio» y confirma.</li>
+          </ol>
+          <p class="ayuda">En iPhone, los avisos requieren iOS 16.4 o superior y la app instalada en la pantalla de inicio.</p>
+        </div>
+
+        <div class="panel">
+          <div class="fila-ajuste">
+            <div class="texto">
+              <b>Sesión</b>
+              <span id="texto-sesion">Conectado en este celular</span>
+            </div>
+          </div>
+          <button class="btn btn-peligro" type="button" id="btn-salir" style="margin-top:14px">Cerrar sesión</button>
+        </div>
+
+        <p class="ayuda" style="text-align:center">Ojo · versión 1.0</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Secciones">
+      <button class="tab activo" type="button" data-vista="hoy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3"></rect>
+          <path d="M8 3v4M16 3v4M3 10h18"></path>
+        </svg>
+        Hoy
+      </button>
+      <button class="tab" type="button" data-vista="resumen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+        </svg>
+        Resumen
+      </button>
+      <button class="tab" type="button" data-vista="ajustes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
+          <circle cx="16" cy="7" r="2"></circle>
+          <circle cx="8" cy="17" r="2"></circle>
+        </svg>
+        Ajustes
+      </button>
+    </nav>
+  </div>
+
+  <button id="btn-refrescar" class="gbtn" type="button" aria-label="Actualizar avisos" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+      <path d="M21 3v6h-6"></path>
+    </svg>
+  </button>
+
+  <div id="aviso-flotante" class="flotante" role="status" aria-live="polite" hidden></div>
+
+  <template id="tpl-ojo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+  </template>
+
+  <script>
+    "use strict";
+
+    const API = "https://xbmdgrxceuttvbactugw.supabase.co/functions/v1/ojo-dueno";
+    const CLAVE_TOKEN = "ojo_token";
+    const CLAVE_NEGOCIO = "ojo_negocio";
+    const DIAS = 7;
+
+    let negocio = null;
+    let avisos = [];
+    let diaSeleccionado = "";
+    let intervalo = null;
+    let temporizadorFlotante = null;
+
+    function $(selector) { return document.querySelector(selector); }
+
+    function el(etiqueta, clase, contenido) {
+      const nodo = document.createElement(etiqueta);
+      if (clase) nodo.className = clase;
+      if (contenido !== undefined && contenido !== null) nodo.textContent = String(contenido);
+      return nodo;
+    }
+
+    function texto(valor) {
+      return typeof valor === "string" ? valor.trim() : "";
+    }
+
+    function claveDia(fecha) {
+      const d = fecha instanceof Date ? fecha : new Date(fecha);
+      if (isNaN(d.getTime())) return "";
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function diasAtras(n) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - n);
+      return d;
+    }
+
+    function etiquetaDia(fecha, indice) {
+      if (indice === 0) return "Hoy";
+      if (indice === 1) return "Ayer";
+      return fecha.toLocaleDateString("es-MX", { weekday: "short", day: "numeric" });
+    }
+
+    function horaTexto(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function etiquetaNivel(nivel) {
+      const n = String(nivel || "").toLowerCase();
+      if (n === "alerta" || n === "urgente") return "Alerta";
+      if (n === "aviso") return "Aviso";
+      return "Info";
+    }
+
+    function etiquetaEstado(estado) {
+      if (estado === "visto") return "Visto";
+      if (estado === "falsa") return "Falsa alarma";
+      return "Nuevo";
+    }
+
+    function esVideo(url) {
+      return url.split("?")[0].toLowerCase().endsWith(".mp4");
+    }
+
+    async function api(accion, extra = {}) {
+      const headers = { "Content-Type": "application/json" };
+      const token = localStorage.getItem(CLAVE_TOKEN);
+      if (token && accion !== "entrar" && accion !== "pin") headers["x-ojo-token"] = token;
+
+      let respuesta;
+      try {
+        respuesta = await fetch(API, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ accion, ...extra }),
+        });
+      } catch {
+        const error = new Error("No hay conexión. Revisa tu red e intenta de nuevo.");
+        error.status = 0;
+        throw error;
+      }
+
+      let datos = null;
+      try { datos = await respuesta.json(); } catch { datos = null; }
+
+      if (!respuesta.ok) {
+        const mensaje = datos && typeof datos.error === "string" && datos.error
+          ? datos.error
+          : "No se pudo completar la operación.";
+        const error = new Error(mensaje);
+        error.status = respuesta.status;
+        throw error;
+      }
+      return datos || {};
+    }
+
+    function mostrarFlotante(mensaje) {
+      const caja = $("#aviso-flotante");
+      caja.textContent = mensaje;
+      caja.hidden = false;
+      clearTimeout(temporizadorFlotante);
+      temporizadorFlotante = setTimeout(() => { caja.hidden = true; }, 4200);
+    }
+
+    function estadoCarga(mensaje) {
+      $("#estado-carga").textContent = mensaje;
+    }
+
+    function actualizarNombre() {
+      const nombre = negocio && typeof negocio.nombre === "string" && negocio.nombre
+        ? negocio.nombre
+        : "Tu negocio";
+      $("#nombre-negocio").textContent = nombre;
+    }
+
+    function mostrarEntrar(mensaje) {
+      $("#pantalla-app").hidden = true;
+      $("#pantalla-entrar").hidden = false;
+      $("#btn-refrescar").hidden = true;
+      $("#aviso-flotante").hidden = true;
+      $("#error-entrar").textContent = mensaje || "";
+      if (intervalo) { clearInterval(intervalo); intervalo = null; }
+    }
+
+    function mostrarApp() {
+      $("#pantalla-entrar").hidden = true;
+      $("#pantalla-app").hidden = false;
+      $("#btn-refrescar").hidden = false;
+      $("#error-entrar").textContent = "";
+      actualizarNombre();
+      cambiarVista("hoy");
+      if (!intervalo) {
+        intervalo = setInterval(() => {
+          if (!document.hidden && localStorage.getItem(CLAVE_TOKEN)) cargarAvisos(true);
+        }, 30000);
+      }
+    }
+
+    function cambiarVista(nombre) {
+      ["hoy", "resumen", "ajustes"].forEach((vista) => {
+        const seccion = $("#vista-" + vista);
+        if (seccion) seccion.hidden = vista !== nombre;
+      });
+      document.querySelectorAll(".tab").forEach((boton) => {
+        const activo = boton.getAttribute("data-vista") === nombre;
+        boton.classList.toggle("activo", activo);
+        if (activo) boton.setAttribute("aria-current", "page");
+        else boton.removeAttribute("aria-current");
+      });
+      if (nombre === "ajustes") actualizarEstadoAvisos();
+    }
+
+    async function cargarAvisos(silencioso = false) {
+      if (!localStorage.getItem(CLAVE_TOKEN)) return;
+      if (!silencioso) {
+        estadoCarga("Actualizando…");
+        $("#btn-refrescar").classList.add("girando");
+      }
+      try {
+        const datos = await api("avisos", { dias: DIAS });
+        avisos = Array.isArray(datos.avisos) ? datos.avisos : [];
+        if (datos.negocio && typeof datos.negocio === "object") {
+          negocio = datos.negocio;
+          localStorage.setItem(CLAVE_NEGOCIO, JSON.stringify(negocio));
+          actualizarNombre();
+        }
+        pintarHoy();
+        pintarResumen();
+        estadoCarga("Actualizado " + horaTexto(new Date().toISOString()));
+      } catch (error) {
+        if (error && error.status === 401) {
+          cerrarSesionLocal("Tu sesión terminó. Vuelve a entrar.");
+          return;
+        }
+        estadoCarga("Sin conexión");
+        if (!silencioso) mostrarFlotante(error && error.message ? error.message : "No se pudieron cargar los avisos.");
+      } finally {
+        $("#btn-refrescar").classList.remove("girando");
+      }
+    }
+
+    function iconoOjo() {
+      return $("#tpl-ojo").content.firstElementChild.cloneNode(true);
+    }
+
+    function vacio(titulo, mensaje) {
+      const caja = el("div", "vacio");
+      caja.appendChild(iconoOjo());
+      caja.appendChild(el("b", null, titulo));
+      caja.appendChild(el("span", null, mensaje));
+      return caja;
+    }
+
+    function pintarHoy() {
+      const dias = [];
+      for (let i = 0; i < DIAS; i++) {
+        const fecha = diasAtras(i);
+        dias.push({ clave: claveDia(fecha), etiqueta: etiquetaDia(fecha, i) });
+      }
+      if (!dias.some((d) => d.clave === diaSeleccionado)) diaSeleccionado = dias[0].clave;
+
+      $("#fecha-hoy").textContent = new Date().toLocaleDateString("es-MX", {
+        weekday: "long", day: "numeric", month: "long",
+      });
+
+      const contenedorDias = $("#filtro-dias");
+      contenedorDias.textContent = "";
+      dias.forEach((dia) => {
+        const boton = el("button", "chip" + (dia.clave === diaSeleccionado ? " activo" : ""), dia.etiqueta);
+        boton.type = "button";
+        boton.setAttribute("aria-pressed", dia.clave === diaSeleccionado ? "true" : "false");
+        boton.addEventListener("click", () => {
+          diaSeleccionado = dia.clave;
+          pintarHoy();
+        });
+        contenedorDias.appendChild(boton);
+      });
+
+      const delDia = avisos.filter((a) => claveDia(a.hora) === diaSeleccionado);
+      const alertas = delDia.filter((a) => a.nivel === "alerta" || a.nivel === "urgente");
+      const nuevos = delDia.filter((a) => (texto(a.estado) || "nuevo") === "nuevo");
+      const camaras = new Set(delDia.map((a) => texto(a.camara_nombre) || texto(a.camara) || "Cámara"));
+
+      $("#stat-alertas").textContent = String(alertas.length);
+      $("#stat-nuevos").textContent = String(nuevos.length);
+      $("#stat-camaras").textContent = String(camaras.size);
+
+      const lista = $("#lista-avisos");
+      lista.textContent = "";
+      if (!delDia.length) {
+        lista.appendChild(vacio("Sin avisos este día", "Cuando una cámara detecte algo, aparecerá aquí."));
+        return;
+      }
+      delDia.forEach((aviso) => lista.appendChild(tarjetaAviso(aviso)));
+    }
+
+    function tarjetaAviso(aviso) {
+      const tarjeta = el("article", "aviso");
+      const nombreCamara = texto(aviso.camara_nombre) || texto(aviso.camara) || "Cámara";
+      const tipo = texto(aviso.tipo) || "Aviso";
+      const nivel = (texto(aviso.nivel) || "info").replace(/[^a-z]/g, "");
+      const estado = (texto(aviso.estado) || "nuevo").replace(/[^a-z]/g, "");
+
+      const foto = el("div", "aviso-foto");
+      if (texto(aviso.foto_url)) {
+        const imagen = document.createElement("img");
+        imagen.src = aviso.foto_url;
+        imagen.alt = "Foto de la cámara " + nombreCamara;
+        imagen.loading = "lazy";
+        imagen.decoding = "async";
+        foto.appendChild(imagen);
+      } else {
+        const sinFoto = el("div", "sin-foto");
+        sinFoto.appendChild(iconoOjo());
+        foto.appendChild(sinFoto);
+      }
+      tarjeta.appendChild(foto);
+
+      const cuerpo = el("div", "aviso-cuerpo");
+
+      const filaTop = el("div", "aviso-top");
+      filaTop.appendChild(el("span", "nivel nivel-" + nivel, etiquetaNivel(aviso.nivel)));
+      filaTop.appendChild(el("span", "aviso-hora", horaTexto(aviso.hora)));
+      cuerpo.appendChild(filaTop);
+
+      cuerpo.appendChild(el("h3", null, tipo));
+      cuerpo.appendChild(el("p", "aviso-camara", "Cámara · " + nombreCamara));
+      if (texto(aviso.texto)) cuerpo.appendChild(el("p", "aviso-texto", texto(aviso.texto)));
+      cuerpo.appendChild(el("p", "aviso-estado estado-" + estado, "Estado: " + etiquetaEstado(estado)));
+
+      if (texto(aviso.clip_url)) {
+        const media = el("div", "aviso-media");
+        if (esVideo(aviso.clip_url)) {
+          const video = document.createElement("video");
+          video.src = aviso.clip_url;
+          video.controls = true;
+          video.playsInline = true;
+          video.preload = "metadata";
+          media.appendChild(video);
+        } else {
+          const imagen = document.createElement("img");
+          imagen.src = aviso.clip_url;
+          imagen.alt = "Clip de la cámara " + nombreCamara;
+          imagen.loading = "lazy";
+          media.appendChild(imagen);
+        }
+        cuerpo.appendChild(media);
+      }
+
+      const botones = el("div", "aviso-botones");
+      const visto = el("button", "boton-mini visto", "Visto");
+      visto.type = "button";
+      visto.disabled = estado === "visto";
+      visto.addEventListener("click", () => marcar(aviso.id, "visto", visto));
+      const falsa = el("button", "boton-mini falsa", "Falsa alarma");
+      falsa.type = "button";
+      falsa.disabled = estado === "falsa";
+      falsa.addEventListener("click", () => marcar(aviso.id, "falsa", falsa));
+      botones.appendChild(visto);
+      botones.appendChild(falsa);
+      cuerpo.appendChild(botones);
+
+      tarjeta.appendChild(cuerpo);
+      return tarjeta;
+    }
+
+    async function marcar(id, estado, boton) {
+      if (boton) boton.disabled = true;
+      try {
+        await api("estado", { id, estado });
+        const aviso = avisos.find((a) => String(a.id) === String(id));
+        if (aviso) aviso.estado = estado;
+        pintarHoy();
+        pintarResumen();
+        mostrarFlotante(estado === "visto" ? "Aviso marcado como visto." : "Aviso marcado como falsa alarma.");
+      } catch (error) {
+        if (error && error.status === 401) {
+          cerrarSesionLocal("Tu sesión terminó. Vuelve a entrar.");
+          return;
+        }
+        if (boton) boton.disabled = false;
+        mostrarFlotante(error && error.message ? error.message : "No se pudo actualizar el aviso.");
+      }
+    }
+
+    function pintarResumen() {
+      const total = avisos.length;
+      const alertas = avisos.filter((a) => a.nivel === "alerta" || a.nivel === "urgente").length;
+      const falsas = avisos.filter((a) => texto(a.estado) === "falsa").length;
+
+      $("#res-total").textContent = String(total);
+      $("#res-alertas").textContent = String(alertas);
+      $("#res-falsas").textContent = String(falsas);
+
+      const dias = [];
+      for (let i = DIAS - 1; i >= 0; i--) {
+        const fecha = diasAtras(i);
+        dias.push({ clave: claveDia(fecha), etiqueta: etiquetaDia(fecha, i) });
+      }
+      const conteos = dias.map((dia) => avisos.filter((a) => claveDia(a.hora) === dia.clave).length);
+      const maximo = Math.max(1, ...conteos);
+
+      const barras = $("#res-barras");
+      barras.textContent = "";
+      dias.forEach((dia, indice) => {
+        const fila = el("div", "barra-fila");
+        fila.appendChild(el("span", null, dia.etiqueta));
+        const pista = el("div", "barra-pista");
+        const relleno = el("div", "barra-relleno");
+        relleno.style.width = Math.round((conteos[indice] / maximo) * 100) + "%";
+        pista.appendChild(relleno);
+        fila.appendChild(pista);
+        fila.appendChild(el("b", null, String(conteos[indice])));
+        barras.appendChild(fila);
+      });
+
+      const porCamara = new Map();
+      avisos.forEach((aviso) => {
+        const nombre = texto(aviso.camara_nombre) || texto(aviso.camara) || "Cámara";
+        porCamara.set(nombre, (porCamara.get(nombre) || 0) + 1);
+      });
+
+      const lista = $("#res-camaras");
+      lista.textContent = "";
+      if (!porCamara.size) {
+        lista.appendChild(el("li", null, "Sin avisos en los últimos 7 días."));
+        return;
+      }
+      Array.from(porCamara.entries())
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([nombre, cantidad]) => {
+          const fila = el("li");
+          fila.appendChild(el("span", null, nombre));
+          fila.appendChild(el("b", null, String(cantidad)));
+          lista.appendChild(fila);
+        });
+    }
+
+    function esperarServicio() {
+      return Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, rechazar) => setTimeout(() => rechazar(new Error("sin service worker")), 3000)),
+      ]);
+    }
+
+    async function actualizarEstadoAvisos() {
+      const pastilla = $("#pastilla-avisos");
+      const textoServicio = $("#texto-avisos");
+      const boton = $("#btn-activar-avisos");
+      const ayuda = $("#ayuda-avisos");
+      const soportado = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+
+      if (!soportado) {
+        pastilla.textContent = "No disponible";
+        pastilla.className = "pastilla inactivo";
+        textoServicio.textContent = "Este navegador no admite avisos. En iPhone, instala la app en la pantalla de inicio.";
+        boton.disabled = true;
+        return;
+      }
+
+      try {
+        const registro = await esperarServicio();
+        const suscripcion = await registro.pushManager.getSubscription();
+        const permiso = Notification.permission;
+        if (permiso === "granted" && suscripcion) {
+          pastilla.textContent = "Activados";
+          pastilla.className = "pastilla activo";
+          textoServicio.textContent = "Este celular recibirá las alertas urgentes y el resumen del día.";
+          boton.textContent = "Apagar avisos";
+          boton.disabled = false;
+          ayuda.textContent = "";
+        } else if (permiso === "denied") {
+          pastilla.textContent = "Bloqueados";
+          pastilla.className = "pastilla inactivo";
+          textoServicio.textContent = "Los avisos están bloqueados. Actívalos en los ajustes del navegador.";
+          boton.textContent = "Activar avisos";
+          boton.disabled = false;
+          ayuda.textContent = "";
+        } else {
+          pastilla.textContent = "Inactivos";
+          pastilla.className = "pastilla inactivo";
+          textoServicio.textContent = "Activa los avisos para enterarte de las alertas.";
+          boton.textContent = "Activar avisos";
+          boton.disabled = false;
+          ayuda.textContent = "";
+        }
+      } catch {
+        pastilla.textContent = "Inactivos";
+        pastilla.className = "pastilla inactivo";
+        textoServicio.textContent = "No se pudo revisar el estado de los avisos.";
+        boton.textContent = "Activar avisos";
+        boton.disabled = false;
+      }
+    }
+
+    function base64UrlABytes(base64) {
+      const relleno = "=".repeat((4 - (base64.length % 4)) % 4);
+      const limpio = (base64 + relleno).replace(/-/g, "+").replace(/_/g, "/");
+      const binario = atob(limpio);
+      const bytes = new Uint8Array(binario.length);
+      for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+      return bytes;
+    }
+
+    async function activarAvisos() {
+      const boton = $("#btn-activar-avisos");
+      const soportado = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+      if (!soportado) {
+        $("#ayuda-avisos").textContent = "Este navegador no admite avisos. En iPhone, instala la app en la pantalla de inicio con iOS 16.4 o superior.";
+        return;
+      }
+
+      boton.disabled = true;
+      boton.textContent = "Activando…";
+      try {
+        const permiso = await Notification.requestPermission();
+        if (permiso !== "granted") {
+          mostrarFlotante("Los avisos no quedaron activados. Puedes permitirlos en los ajustes del navegador.");
+          await actualizarEstadoAvisos();
+          return;
+        }
+
+        const { clave } = await api("clave_publica");
+        if (typeof clave !== "string" || !clave) {
+          throw new Error("Los avisos no están configurados. Avisa a soporte.");
+        }
+
+        const registro = await esperarServicio();
+        let suscripcion = await registro.pushManager.getSubscription();
+        if (!suscripcion) {
+          suscripcion = await registro.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlABytes(clave),
+          });
+        }
+
+        await api("suscribir", { subscription: suscripcion.toJSON() });
+        mostrarFlotante("Avisos activados en este celular.");
+        await actualizarEstadoAvisos();
+      } catch (error) {
+        if (error && error.status === 401) {
+          cerrarSesionLocal("Tu sesión terminó. Vuelve a entrar.");
+          return;
+        }
+        mostrarFlotante(error && error.message ? error.message : "No se pudieron activar los avisos.");
+        await actualizarEstadoAvisos();
+      } finally {
+        if (boton.textContent === "Activando…") {
+          boton.textContent = "Activar avisos";
+          boton.disabled = false;
+        }
+      }
+    }
+
+    async function cerrarSesion() {
+      const boton = $("#btn-salir");
+      boton.disabled = true;
+      try { await api("salir"); } catch { /* la sesión local se cierra igual */ }
+      cerrarSesionLocal();
+      boton.disabled = false;
+    }
+
+    function cerrarSesionLocal(mensaje) {
+      localStorage.removeItem(CLAVE_TOKEN);
+      localStorage.removeItem(CLAVE_NEGOCIO);
+      negocio = null;
+      avisos = [];
+      if (intervalo) { clearInterval(intervalo); intervalo = null; }
+      mostrarEntrar(mensaje);
+    }
+
+    async function entrar(evento) {
+      evento.preventDefault();
+      const codigo = $("#codigo").value.trim().toUpperCase();
+      const pin = $("#pin").value.trim();
+      const cajaError = $("#error-entrar");
+      const boton = $("#btn-entrar");
+
+      cajaError.textContent = "";
+      if (codigo.length !== 6) {
+        cajaError.textContent = "Escribe el código de 6 caracteres.";
+        return;
+      }
+      if (!/^\d{4,10}$/.test(pin)) {
+        cajaError.textContent = "Escribe el PIN numérico.";
+        return;
+      }
+
+      boton.disabled = true;
+      boton.textContent = "Entrando…";
+      try {
+        const datos = await api("entrar", { codigo, pin });
+        if (!datos || typeof datos.token !== "string" || !datos.token) {
+          throw new Error("No se pudo iniciar sesión.");
+        }
+        localStorage.setItem(CLAVE_TOKEN, datos.token);
+        negocio = datos.negocio && typeof datos.negocio === "object" ? datos.negocio : null;
+        if (negocio) localStorage.setItem(CLAVE_NEGOCIO, JSON.stringify(negocio));
+        $("#form-entrar").reset();
+        mostrarApp();
+        preguntarAvisos();
+        await cargarAvisos(false);
+      } catch (error) {
+        cajaError.textContent = error && error.message ? error.message : "No se pudo iniciar sesión.";
+      } finally {
+        boton.disabled = false;
+        boton.textContent = "Entrar";
+      }
+    }
+
+    function preguntarAvisos() {
+      if (!("Notification" in window) || Notification.permission === "denied") return;
+      const d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:14px;right:14px;bottom:88px;z-index:50;padding:18px;border-radius:20px;background:rgba(20,24,34,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.18);color:#fff";
+      d.innerHTML = '<b>¿Quieres recibir avisos en este celular?</b><p style="margin:8px 0 14px;opacity:.85">Solo lo importante y el resumen del día. Si no, todo queda marcado aquí para que lo revises.</p><button type="button" id="av-si" style="padding:11px 16px;border-radius:12px;border:0;margin-right:8px;font:inherit;font-weight:700">Sí, avisarme</button><button type="button" id="av-no" style="padding:11px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:inherit">No, yo reviso</button>';
+      document.body.appendChild(d);
+      d.querySelector("#av-si").onclick = () => { d.remove(); activarAvisos(); };
+      d.querySelector("#av-no").onclick = () => d.remove();
+    }
+
+    async function quitarAvisos() {
+      const registro = await esperarServicio();
+      const s = await registro.pushManager.getSubscription();
+      if (s) await s.unsubscribe();
+      mostrarFlotante("Avisos apagados en este celular.");
+      await actualizarEstadoAvisos();
+    }
+
+    async function iniciar() {
+      $("#cargando").hidden = true;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+
+      // Enlace del código QR: #c=CODIGO&p=PIN
+      const q = new URLSearchParams(location.hash.slice(1));
+      if (q.get("c") && q.get("p")) {
+        history.replaceState(null, "", location.pathname);
+        localStorage.removeItem(CLAVE_TOKEN);
+        mostrarEntrar();
+        $("#codigo").value = q.get("c");
+        $("#pin").value = q.get("p");
+        $("#form-entrar").requestSubmit();
+      } else if (localStorage.getItem(CLAVE_TOKEN)) {
+        try { negocio = JSON.parse(localStorage.getItem(CLAVE_NEGOCIO) || "null"); } catch { negocio = null; }
+        mostrarApp();
+        await cargarAvisos(true);
+      } else {
+        mostrarEntrar();
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && localStorage.getItem(CLAVE_TOKEN)) cargarAvisos(true);
+      });
+    }
+
+    $("#form-entrar").addEventListener("submit", entrar);
+    $("#btn-refrescar").addEventListener("click", () => cargarAvisos(false));
+    $("#btn-activar-avisos").addEventListener("click", (e) => (e.currentTarget.textContent === "Apagar avisos" ? quitarAvisos() : activarAvisos()));
+    $("#btn-salir").addEventListener("click", cerrarSesion);
+    document.querySelectorAll(".tab").forEach((boton) => {
+      boton.addEventListener("click", () => cambiarVista(boton.getAttribute("data-vista")));
+    });
+
+    iniciar();
+  </script>
+</body>
+</html>
