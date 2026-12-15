@@ -366,6 +366,16 @@
             <p id="fecha-hoy"></p>
           </div>
         </div>
+        <div id="vivo" style="margin-bottom:14px">
+          <button class="btn btn-grande" type="button" id="vivo-btn">Ver en vivo</button>
+          <div id="vivo-caja" hidden>
+            <video id="vivo-video" autoplay muted playsinline style="width:100%;border-radius:12px;background:#000" hidden></video>
+            <img id="vivo-img" alt="Cámara en vivo" style="width:100%;border-radius:12px" hidden>
+            <div id="vivo-cams" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
+            <b id="vivo-txt"></b>
+            <p id="vivo-estado" class="ayuda"></p>
+          </div>
+        </div>
         <div class="resumen-arriba" id="resumen-arriba" aria-live="polite"></div>
         <div class="stats">
           <div class="stat rojo"><b id="stat-alertas">0</b><span>Alertas</span></div>
@@ -632,6 +642,7 @@
       const q = new URLSearchParams(textoQR.slice(i + 1));
       const c = q.get("c");
       const p = q.get("p");
+      if (q.get("v")) localStorage.setItem("ojoVivo", q.get("v"));
       return c && p ? { c, p } : null;
     }
 
@@ -1232,6 +1243,7 @@
 
       // Enlace del código QR: #c=CODIGO&p=PIN
       const q = new URLSearchParams(location.hash.slice(1));
+      if (q.get("v")) localStorage.setItem("ojoVivo", q.get("v"));
       if (q.get("c") && q.get("p")) {
         history.replaceState(null, "", location.pathname);
         localStorage.removeItem(CLAVE_TOKEN);
@@ -1263,6 +1275,67 @@
     });
 
     iniciar();
+  </script>
+
+  <script>
+  /* Video en vivo: directo (WebRTC); si la red no deja, cuadros por internet */
+  (() => {
+    const URL_WS = "wss://xbmdgrxceuttvbactugw.supabase.co/realtime/v1/websocket?apikey=sb_publishable_56uY6XMT4wb-mJ4pD2zIQA_qp3Mu-et&vsn=1.0.0";
+    const $ = s => document.querySelector(s);
+    let ws = null, pc = null, reloj = null, cam = 0, ref = 0, directo = false, visto = 0, inicio = 0;
+    const tema = () => "realtime:ojo-" + localStorage.getItem("ojoVivo");
+    const manda = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) })); };
+    const emite = (event, payload) => manda(tema(), "broadcast", { type: "broadcast", event, payload });
+    function datos(p) {
+      $("#vivo-txt").textContent = p.texto || "";
+      const lista = p.camaras || [], caja = $("#vivo-cams");
+      if (lista.length < 2 || caja.children.length === lista.length) return;
+      caja.innerHTML = "";
+      lista.forEach((nombre, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = nombre; b.onclick = () => { cam = i; emite("sigo", { cam }); }; caja.appendChild(b); });
+    }
+    async function ofrece() {
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      pc.addTransceiver("video", { direction: "recvonly" });
+      pc.ontrack = e => { $("#vivo-video").srcObject = e.streams[0] || new MediaStream([e.track]); };
+      pc.onconnectionstatechange = () => {
+        directo = pc.connectionState === "connected";
+        if (directo) { $("#vivo-video").hidden = false; $("#vivo-img").hidden = true; $("#vivo-estado").textContent = "En vivo"; }
+      };
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise(ok => { if (pc.iceGatheringState === "complete") return ok(); pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && ok(); setTimeout(ok, 2500); });
+      emite("oferta", { sdp: pc.localDescription.sdp, cam });
+    }
+    function para() {
+      clearInterval(reloj); if (pc) pc.close(); if (ws) ws.close(); pc = ws = null; directo = false;
+      $("#vivo-caja").hidden = true; $("#vivo-btn").textContent = "Ver en vivo";
+    }
+    function empieza() {
+      if (!localStorage.getItem("ojoVivo")) { $("#vivo-caja").hidden = false; $("#vivo-estado").textContent = "Para ver en vivo, toca Celular en la computadora y escanea el QR otra vez."; $("#vivo-btn").textContent = "Cerrar"; reloj = 0; return; }
+      $("#vivo-caja").hidden = false; $("#vivo-btn").textContent = "Cerrar"; $("#vivo-estado").textContent = "Conectando…";
+      inicio = Date.now(); visto = 0; directo = false;
+      ws = new WebSocket(URL_WS);
+      ws.onopen = () => { manda(tema(), "phx_join", { config: { broadcast: { self: false, ack: false }, private: false } }); setTimeout(() => ofrece().catch(() => {}), 500); };
+      ws.onmessage = ev => {
+        const m = JSON.parse(ev.data);
+        if (m.event !== "broadcast") return;
+        const tipo = m.payload.event, p = m.payload.payload || {};
+        if (tipo === "respuesta" && pc) pc.setRemoteDescription({ type: "answer", sdp: p.sdp }).catch(() => {});
+        if (tipo === "datos") datos(p);
+        if (tipo === "cuadro" && !directo) { visto = Date.now(); const img = $("#vivo-img"); img.src = p.jpg; img.hidden = false; $("#vivo-video").hidden = true; $("#vivo-estado").textContent = "En vivo (modo ligero)"; datos(p); }
+      };
+      let n = 0;
+      reloj = setInterval(() => {
+        n++;
+        if (n % 4 === 0) manda("phoenix", "heartbeat", {});
+        if (directo) emite("sigo", { cam });
+        else if (Date.now() - inicio > 6000) emite("ver", { cam });
+        if (!directo && !visto && Date.now() - inicio > 12000) $("#vivo-estado").textContent = "No llega video. Revisa que Ojo esté abierto en la computadora.";
+      }, 4000);
+      setTimeout(() => { if (ws && !directo) emite("ver", { cam }); }, 6500);
+    }
+    $("#vivo-btn").addEventListener("click", () => $("#vivo-caja").hidden ? empieza() : para());
+    document.addEventListener("visibilitychange", () => { if (document.hidden && !$("#vivo-caja").hidden) para(); });
+  })();
   </script>
 </body>
 </html>
