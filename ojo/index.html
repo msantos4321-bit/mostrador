@@ -79,7 +79,7 @@
     .error { color: var(--rojo); font-size: 14px; margin: 12px 0 0; min-height: 20px; text-align: center; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 13px 16px; border-radius: var(--radio-sm);
+      width: 100%; min-height: 44px; padding: 13px 16px; border-radius: var(--radio-sm);
       border: 1px solid transparent; font-weight: 600; font-size: 15px;
       background: var(--acento); color: #fff;
       transition: transform .12s ease, opacity .12s ease;
@@ -138,7 +138,8 @@
     }
     .dias::-webkit-scrollbar { display: none; }
     .chip {
-      flex: none; border: 1px solid var(--linea); background: #fff; color: var(--texto);
+      flex: none; display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; border: 1px solid var(--linea); background: #fff; color: var(--texto);
       border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600;
     }
     .chip.activo { background: var(--acento); border-color: var(--acento); color: #fff; }
@@ -176,13 +177,37 @@
     .aviso-media video, .aviso-media img { width: 100%; border-radius: var(--radio-sm); display: block; background: var(--texto); }
     .aviso-botones { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
     .boton-mini {
-      flex: 1; padding: 10px 8px; border-radius: var(--radio-sm);
+      flex: 1; display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 10px 8px; border-radius: var(--radio-sm);
       font-size: 13px; font-weight: 700; border: 1px solid var(--linea);
       background: #fff; color: var(--texto);
     }
     .boton-mini.visto { color: var(--verde); border-color: rgba(36, 138, 61, .35); }
     .boton-mini.falsa { color: var(--ambar); border-color: rgba(178, 80, 0, .3); }
     .boton-mini[disabled] { opacity: .5; cursor: default; }
+
+    .resumen-arriba {
+      background: var(--tarjeta); border: 1px solid var(--linea);
+      border-radius: var(--radio); box-shadow: var(--sombra);
+      padding: 14px; margin-bottom: 14px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+    }
+    .ra-item { min-width: 0; }
+    .ra-item span { display: block; font-size: 12px; color: var(--acento); margin-bottom: 2px; }
+    .ra-item b { display: block; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+    .ra-estado { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--acento); }
+    .ra-vacio { grid-column: 1 / -1; }
+    .ra-vacio b { display: block; font-size: 16px; margin-bottom: 2px; }
+    .ra-vacio span { display: block; font-size: 13px; color: var(--acento); }
+    .ra-error { grid-column: 1 / -1; }
+    .ra-error b { display: block; font-size: 15px; margin-bottom: 4px; }
+    .ra-error p { margin: 0 0 10px; font-size: 13px; color: var(--rojo); }
+    .ra-error .btn { width: auto; padding-left: 18px; padding-right: 18px; }
+    .aviso-veces {
+      display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: rgba(19, 49, 92, .1); color: var(--acento);
+      vertical-align: middle;
+    }
 
     .vacio {
       background: var(--suave); border: 1px dashed var(--linea);
@@ -240,8 +265,8 @@
       max-width: 736px; margin: 0 auto;
     }
     .tab {
-      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-      border: 0; background: transparent; color: var(--acento);
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 44px; border: 0; background: transparent; color: var(--acento);
       font-size: 11px; font-weight: 600; padding: 7px 4px; border-radius: 13px;
     }
     .tab svg { width: 22px; height: 22px; }
@@ -330,6 +355,7 @@
             <p id="fecha-hoy"></p>
           </div>
         </div>
+        <div class="resumen-arriba" id="resumen-arriba" aria-live="polite"></div>
         <div class="stats">
           <div class="stat rojo"><b id="stat-alertas">0</b><span>Alertas</span></div>
           <div class="stat ambar"><b id="stat-nuevos">0</b><span>Sin revisar</span></div>
@@ -464,6 +490,8 @@
     let diaSeleccionado = "";
     let intervalo = null;
     let temporizadorFlotante = null;
+    let ultimaActualizacion = null;
+    let errorCarga = "";
 
     function $(selector) { return document.querySelector(selector); }
 
@@ -587,6 +615,7 @@
       $("#error-entrar").textContent = "";
       actualizarNombre();
       cambiarVista("hoy");
+      pintarArriba();
       if (!intervalo) {
         intervalo = setInterval(() => {
           if (!document.hidden && localStorage.getItem(CLAVE_TOKEN)) cargarAvisos(true);
@@ -622,6 +651,8 @@
           localStorage.setItem(CLAVE_NEGOCIO, JSON.stringify(negocio));
           actualizarNombre();
         }
+        errorCarga = "";
+        ultimaActualizacion = new Date();
         pintarHoy();
         pintarResumen();
         estadoCarga("Actualizado " + horaTexto(new Date().toISOString()));
@@ -630,7 +661,9 @@
           cerrarSesionLocal("Tu sesión terminó. Vuelve a entrar.");
           return;
         }
+        errorCarga = error && error.message ? error.message : "No se pudieron actualizar los avisos.";
         estadoCarga("Sin conexión");
+        pintarArriba();
         if (!silencioso) mostrarFlotante(error && error.message ? error.message : "No se pudieron cargar los avisos.");
       } finally {
         $("#btn-refrescar").classList.remove("girando");
@@ -649,7 +682,79 @@
       return caja;
     }
 
+    function agrupaAvisos(lista) {
+      const orden = lista.map((a) => ({ a, t: new Date(a.hora).getTime() }))
+        .sort((x, y) => (isNaN(y.t) ? -Infinity : y.t) - (isNaN(x.t) ? -Infinity : x.t));
+      const grupos = [];
+      for (const { a, t } of orden) {
+        const camara = texto(a.camara) || texto(a.camara_nombre) || "Cámara";
+        const clave = camara + "|" + (texto(a.tipo) || "Aviso").toLowerCase();
+        const g = grupos.find((q) => q.clave === clave && !isNaN(t) && !isNaN(q.hasta) && q.hasta - t <= 1800000 && q.hasta - t >= 0);
+        if (g) {
+          g.items.push(a);
+          if (t < g.desde) g.desde = t;
+        } else {
+          grupos.push({ clave, items: [a], desde: t, hasta: t });
+        }
+      }
+      for (const g of grupos) g.aviso = g.items[0];
+      return grupos;
+    }
+
+    function pintarArriba() {
+      const caja = $("#resumen-arriba");
+      if (!caja) return;
+      caja.textContent = "";
+
+      if (errorCarga) {
+        const bloque = el("div", "ra-error");
+        bloque.appendChild(el("b", null, "No se pudieron actualizar los avisos"));
+        bloque.appendChild(el("p", null, errorCarga));
+        const boton = el("button", "btn btn-secundario", "Reintentar");
+        boton.type = "button";
+        boton.id = "btnReintentar";
+        boton.addEventListener("click", () => cargarAvisos(false));
+        bloque.appendChild(boton);
+        caja.appendChild(bloque);
+        return;
+      }
+
+      if (!ultimaActualizacion) {
+        caja.appendChild(el("p", "ra-estado", "Consultando avisos…"));
+        return;
+      }
+
+      if (!avisos.length) {
+        const bloque = el("div", "ra-vacio");
+        bloque.appendChild(el("b", null, "Todo en orden"));
+        bloque.appendChild(el("span", null, "Última actualización: " + horaTexto(ultimaActualizacion.toISOString())));
+        caja.appendChild(bloque);
+        return;
+      }
+
+      const grupos = agrupaAvisos(avisos);
+      const ultimoGrupo = grupos[0];
+      const ultimo = ultimoGrupo.aviso;
+      const pendientes = grupos.filter((g) => g.items.some((a) => (texto(a.estado) || "nuevo") === "nuevo")).length;
+      const nombreCamara = texto(ultimo.camara_nombre) || texto(ultimo.camara) || "Cámara";
+      let textoUltimo = (texto(ultimo.tipo) || "Aviso") + " · " + nombreCamara + " · " + horaTexto(ultimo.hora);
+      if (ultimoGrupo.items.length > 1) textoUltimo += " · " + ultimoGrupo.items.length + " veces";
+
+      const itemUltimo = el("div", "ra-item");
+      itemUltimo.appendChild(el("span", null, "Último aviso"));
+      itemUltimo.appendChild(el("b", null, textoUltimo));
+      caja.appendChild(itemUltimo);
+
+      const itemPendientes = el("div", "ra-item");
+      itemPendientes.appendChild(el("span", null, "Pendientes por revisar"));
+      itemPendientes.appendChild(el("b", null, String(pendientes)));
+      caja.appendChild(itemPendientes);
+
+      caja.appendChild(el("p", "ra-estado", "Última actualización: " + horaTexto(ultimaActualizacion.toISOString())));
+    }
+
     function pintarHoy() {
+      pintarArriba();
       const dias = [];
       for (let i = 0; i < DIAS; i++) {
         const fecha = diasAtras(i);
@@ -674,10 +779,10 @@
         contenedorDias.appendChild(boton);
       });
 
-      const delDia = avisos.filter((a) => claveDia(a.hora) === diaSeleccionado);
-      const alertas = delDia.filter((a) => a.nivel === "alerta" || a.nivel === "urgente");
-      const nuevos = delDia.filter((a) => (texto(a.estado) || "nuevo") === "nuevo");
-      const camaras = new Set(delDia.map((a) => texto(a.camara_nombre) || texto(a.camara) || "Cámara"));
+      const gruposDia = agrupaAvisos(avisos).filter((g) => claveDia(g.aviso.hora) === diaSeleccionado);
+      const alertas = gruposDia.filter((g) => g.aviso.nivel === "alerta" || g.aviso.nivel === "urgente");
+      const nuevos = gruposDia.filter((g) => g.items.some((a) => (texto(a.estado) || "nuevo") === "nuevo"));
+      const camaras = new Set(gruposDia.map((g) => texto(g.aviso.camara_nombre) || texto(g.aviso.camara) || "Cámara"));
 
       $("#stat-alertas").textContent = String(alertas.length);
       $("#stat-nuevos").textContent = String(nuevos.length);
@@ -685,14 +790,15 @@
 
       const lista = $("#lista-avisos");
       lista.textContent = "";
-      if (!delDia.length) {
+      if (!gruposDia.length) {
         lista.appendChild(vacio("Sin avisos este día", "Cuando una cámara detecte algo, aparecerá aquí."));
         return;
       }
-      delDia.forEach((aviso) => lista.appendChild(tarjetaAviso(aviso)));
+      gruposDia.forEach((grupo) => lista.appendChild(tarjetaAviso(grupo.aviso, grupo)));
     }
 
-    function tarjetaAviso(aviso) {
+    function tarjetaAviso(aviso, grupo) {
+      const items = grupo && grupo.items ? grupo.items : [aviso];
       const tarjeta = el("article", "aviso");
       const nombreCamara = texto(aviso.camara_nombre) || texto(aviso.camara) || "Cámara";
       const tipo = texto(aviso.tipo) || "Aviso";
@@ -721,7 +827,9 @@
       filaTop.appendChild(el("span", "aviso-hora", horaTexto(aviso.hora)));
       cuerpo.appendChild(filaTop);
 
-      cuerpo.appendChild(el("h3", null, tipo));
+      const titulo = el("h3", null, tipo);
+      if (items.length > 1) titulo.appendChild(el("span", "aviso-veces", items.length + " veces"));
+      cuerpo.appendChild(titulo);
       cuerpo.appendChild(el("p", "aviso-camara", "Cámara · " + nombreCamara));
       if (texto(aviso.texto)) cuerpo.appendChild(el("p", "aviso-texto", texto(aviso.texto)));
       cuerpo.appendChild(el("p", "aviso-estado estado-" + estado, "Estado: " + etiquetaEstado(estado)));
@@ -749,11 +857,11 @@
       const visto = el("button", "boton-mini visto", "Visto");
       visto.type = "button";
       visto.disabled = estado === "visto";
-      visto.addEventListener("click", () => marcar(aviso.id, "visto", visto));
+      visto.addEventListener("click", () => marcarGrupo(items, "visto", visto));
       const falsa = el("button", "boton-mini falsa", "Falsa alarma");
       falsa.type = "button";
       falsa.disabled = estado === "falsa";
-      falsa.addEventListener("click", () => marcar(aviso.id, "falsa", falsa));
+      falsa.addEventListener("click", () => marcarGrupo(items, "falsa", falsa));
       botones.appendChild(visto);
       botones.appendChild(falsa);
       cuerpo.appendChild(botones);
@@ -763,11 +871,19 @@
     }
 
     async function marcar(id, estado, boton) {
+      return marcarGrupo([{ id }], estado, boton);
+    }
+
+    async function marcarGrupo(items, estado, boton) {
+      if (!items || !items.length) return;
       if (boton) boton.disabled = true;
       try {
-        await api("estado", { id, estado });
-        const aviso = avisos.find((a) => String(a.id) === String(id));
-        if (aviso) aviso.estado = estado;
+        await Promise.all(items.map((a) => api("estado", { id: a.id, estado })));
+        items.forEach((a) => {
+          const aviso = avisos.find((x) => String(x.id) === String(a.id));
+          if (aviso) aviso.estado = estado;
+          a.estado = estado;
+        });
         pintarHoy();
         pintarResumen();
         mostrarFlotante(estado === "visto" ? "Aviso marcado como visto." : "Aviso marcado como falsa alarma.");
@@ -963,6 +1079,8 @@
       localStorage.removeItem(CLAVE_NEGOCIO);
       negocio = null;
       avisos = [];
+      ultimaActualizacion = null;
+      errorCarga = "";
       if (intervalo) { clearInterval(intervalo); intervalo = null; }
       mostrarEntrar(mensaje);
     }
@@ -1009,8 +1127,8 @@
     function preguntarAvisos() {
       if (!("Notification" in window) || Notification.permission === "denied") return;
       const d = document.createElement("div");
-      d.style.cssText = "position:fixed;left:14px;right:14px;bottom:88px;z-index:50;padding:18px;border-radius:20px;background:rgba(20,24,34,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.18);color:#fff";
-      d.innerHTML = '<b>¿Quieres recibir avisos en este celular?</b><p style="margin:8px 0 14px;opacity:.85">Solo lo importante y el resumen del día. Si no, todo queda marcado aquí para que lo revises.</p><button type="button" id="av-si" style="padding:11px 16px;border-radius:12px;border:0;margin-right:8px;font:inherit;font-weight:700">Sí, avisarme</button><button type="button" id="av-no" style="padding:11px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:inherit">No, yo reviso</button>';
+      d.style.cssText = "position:fixed;left:14px;right:14px;bottom:88px;z-index:50;padding:18px;border-radius:14px;background:rgba(255,255,255,.72);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 36px rgba(11,37,69,.18);color:var(--texto)";
+      d.innerHTML = '<b>¿Quieres recibir avisos en este celular?</b><p style="margin:8px 0 14px;color:var(--acento)">Solo lo importante y el resumen del día. Si no, todo queda marcado aquí para que lo revises.</p><button type="button" id="av-si" style="min-height:44px;padding:11px 16px;border-radius:var(--radio-sm);border:1px solid var(--acento);background:var(--acento);color:#fff;margin-right:8px;font:inherit;font-weight:700">Sí, avisarme</button><button type="button" id="av-no" style="min-height:44px;padding:11px 16px;border-radius:var(--radio-sm);border:1px solid var(--linea);background:#fff;color:var(--acento);font:inherit">No, yo reviso</button>';
       document.body.appendChild(d);
       d.querySelector("#av-si").onclick = () => { d.remove(); activarAvisos(); };
       d.querySelector("#av-no").onclick = () => d.remove();
