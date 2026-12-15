@@ -88,6 +88,11 @@
     .btn[disabled] { opacity: .55; cursor: default; }
     .btn-secundario { background: #fff; color: var(--acento); border-color: var(--linea); }
     .btn-peligro { background: #fff; color: var(--rojo); border-color: var(--linea); }
+    .btn-grande { min-height: 56px; font-size: 17px; }
+    #escaneo-qr video {
+      display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
+      border-radius: var(--radio-sm); background: var(--suave); margin-bottom: 12px;
+    }
 
     /* App */
     #pantalla-app { min-height: 100dvh; display: flex; flex-direction: column; background: var(--fondo); }
@@ -314,10 +319,18 @@
     <div class="entrar-caja">
       <div class="entrar-marca">
         <img src="./icono.svg" alt="Ojo">
-        <h1>Ojo</h1>
-        <p>La vigilancia de tu negocio en tu celular</p>
+        <h1>Enlaza tu celular</h1>
+        <p>En la computadora abre Ojo y toca Celular.</p>
       </div>
-      <form id="form-entrar" class="tarjeta-entrar" novalidate>
+      <div class="tarjeta-entrar" id="tarjeta-enlazar">
+        <button class="btn btn-grande" type="button" id="btn-escanear">Escanear QR</button>
+      </div>
+      <div class="tarjeta-entrar" id="escaneo-qr" hidden>
+        <video id="video-qr" playsinline muted></video>
+        <button class="btn btn-secundario" type="button" id="btn-cancelar-qr">Cancelar</button>
+      </div>
+      <p class="error" id="error-entrar" role="alert"></p>
+      <form id="form-entrar" hidden novalidate>
         <div class="campo">
           <label for="codigo">Código del negocio</label>
           <input id="codigo" name="codigo" type="text" inputmode="text" autocomplete="off"
@@ -329,8 +342,6 @@
                  maxlength="10" placeholder="6 dígitos" required>
         </div>
         <button class="btn" type="submit" id="btn-entrar">Entrar</button>
-        <p class="error" id="error-entrar" role="alert"></p>
-        <p class="ayuda">El código y el PIN los genera la computadora del negocio. Vencen a los 10 minutos y el PIN sirve una sola vez.</p>
       </form>
     </div>
   </main>
@@ -599,7 +610,76 @@
       $("#nombre-negocio").textContent = nombre;
     }
 
+    let streamCamara = null;
+    let escaneando = false;
+
+    function detenerCamara() {
+      escaneando = false;
+      if (streamCamara) {
+        streamCamara.getTracks().forEach((pista) => pista.stop());
+        streamCamara = null;
+      }
+      const video = $("#video-qr");
+      if (video) video.srcObject = null;
+      $("#escaneo-qr").hidden = true;
+      $("#tarjeta-enlazar").hidden = false;
+    }
+
+    function enlaceDeQR(valor) {
+      const textoQR = String(valor || "");
+      const i = textoQR.indexOf("#");
+      if (i < 0) return null;
+      const q = new URLSearchParams(textoQR.slice(i + 1));
+      const c = q.get("c");
+      const p = q.get("p");
+      return c && p ? { c, p } : null;
+    }
+
+    async function escanearQR() {
+      $("#error-entrar").textContent = "";
+      if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $("#error-entrar").textContent = "Abre la cámara de tu celular y apunta al QR de la computadora.";
+        return;
+      }
+      try {
+        streamCamara = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+      } catch {
+        streamCamara = null;
+        $("#error-entrar").textContent = "Abre la cámara de tu celular y apunta al QR de la computadora.";
+        return;
+      }
+      const video = $("#video-qr");
+      $("#tarjeta-enlazar").hidden = true;
+      $("#escaneo-qr").hidden = false;
+      video.srcObject = streamCamara;
+      try { await video.play(); } catch { /* sigue intentando leer */ }
+      escaneando = true;
+      const detector = new BarcodeDetector({ formats: ["qr_code"] });
+      const revisar = async () => {
+        if (!escaneando) return;
+        let codigos = [];
+        try { codigos = await detector.detect(video); } catch { /* intenta de nuevo */ }
+        if (!escaneando) return;
+        for (const codigo of codigos) {
+          const enlace = enlaceDeQR(codigo && codigo.rawValue);
+          if (!enlace) continue;
+          detenerCamara();
+          localStorage.removeItem(CLAVE_TOKEN);
+          $("#codigo").value = enlace.c;
+          $("#pin").value = enlace.p;
+          $("#form-entrar").requestSubmit();
+          return;
+        }
+        setTimeout(revisar, 250);
+      };
+      revisar();
+    }
+
     function mostrarEntrar(mensaje) {
+      detenerCamara();
       $("#pantalla-app").hidden = true;
       $("#pantalla-entrar").hidden = false;
       $("#btn-refrescar").hidden = true;
@@ -1117,7 +1197,9 @@
         preguntarAvisos();
         await cargarAvisos(false);
       } catch (error) {
-        cajaError.textContent = error && error.message ? error.message : "No se pudo iniciar sesión.";
+        cajaError.textContent = error && error.status === 0
+          ? error.message
+          : "Ese QR ya venció. Toca Celular otra vez en la computadora y escanea de nuevo.";
       } finally {
         boton.disabled = false;
         boton.textContent = "Entrar";
@@ -1171,6 +1253,8 @@
     }
 
     $("#form-entrar").addEventListener("submit", entrar);
+    $("#btn-escanear").addEventListener("click", escanearQR);
+    $("#btn-cancelar-qr").addEventListener("click", detenerCamara);
     $("#btn-refrescar").addEventListener("click", () => cargarAvisos(false));
     $("#btn-activar-avisos").addEventListener("click", (e) => (e.currentTarget.textContent === "Apagar avisos" ? quitarAvisos() : activarAvisos()));
     $("#btn-salir").addEventListener("click", cerrarSesion);
